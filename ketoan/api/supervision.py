@@ -119,7 +119,7 @@ def get_overview(company: str | None = None) -> dict:
             _m("Bút toán nháp chờ ghi sổ", je_draft, "num", "warning" if je_draft else "ok",
                None, "/desk/journal-entry?docstatus=0"),
         ]
-        for dt, label in (("SalaryDay", "Phiếu công nhật nháp"), ("SalaryProduct", "Phiếu công khoán nháp")):
+        for dt, label in (("SalaryDay", "Phiếu công nhật nháp"), ("SX Phieu Luong", "Phiếu công khoán nháp")):
             if frappe.db.exists("DocType", dt):
                 n = int(frappe.db.sql(f"SELECT COUNT(*) FROM `tab{dt}` WHERE docstatus = 0")[0][0] or 0)
                 metrics.append(_m(label, n, "num", "warning" if n else "ok", "/luong"))

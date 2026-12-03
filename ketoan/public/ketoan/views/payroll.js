@@ -1,7 +1,12 @@
-// views/payroll.js — Tính lương tháng trong portal (SalaryDay + SalaryProduct).
+// views/payroll.js — Tính lương tháng trong portal (SalaryDay + SX Phieu Luong).
 // Port từ trang "Làm lương" chuẩn: quét & duyệt phiếu nháp, xuất 7 file Excel (ExcelJS;
 // riêng file chuyển khoản do máy chủ điền vào MẪU CỦA NGÂN HÀNG — payroll_bank.py),
-// in PDF. Dùng frappe.client.get_list/get/submit qua api.call (tôn trọng quyền DocType).
+// in PDF.
+//   · Công nhật = SalaryDay: frappe.client.get_list/get/submit (tôn trọng quyền DocType).
+//   · Công khoán = SX Phieu Luong (app sx lập lúc chốt ngày; app ns xem / in cùng phiếu
+//     đó) — thay SalaryProduct của app lam-luong cũ. Đọc và duyệt qua
+//     ketoan/api/payroll_khoan.py: phiếu chỉ mở quyền cho SX Quan Ly, và tài khoản /
+//     ngân hàng nằm trên hồ sơ nhân viên chứ không nằm trên phiếu.
 // Gate: chỉ Kế toán trưởng (cap manager).
 import { api } from "../lib/api.js";
 
@@ -145,14 +150,25 @@ const PB = (function () {
   function XLSX_LIB() { var E = (typeof window !== "undefined" && window.ExcelJS); if (!E) throw new Error("Chưa tải được thư viện ExcelJS."); return E; }
 
   var DT_NHAT = "SalaryDay";
-  var DT_KHOAN = "SalaryProduct";
+  var DT_KHOAN = "SX Phieu Luong";
   var FN = {
     employee_name: "employee_name", thang: "month", nam: "year", baohiem: "baohiem",
     luongthucnhan: "luongthucnhan", luongck: "luongck", chutaikhoan: "chutaikhoan",
     taikhoan: "taikhoan", nganhang: "nganhang", luongcoban: "luongcoban", congngay: "congngay",
     lamthem: "lamthem", luongngaycong: "luongngaycong", luonglamthem: "luonglamthem",
     anca: "anca", chuyencan: "chuyencan", hotrongaycong: "hotrongaycong", hotro: "hotro",
-    luongsanpham: "luongsanpham",
+  };
+  // Công khoán: tên ô của SX Phieu Luong (app sx). Ba ô tài khoản do máy chủ lấy từ
+  // hồ sơ nhân viên rồi trả kèm — phiếu khoán không có ô ngân hàng.
+  //   tổng thu nhập = lương SP + tiền ăn + chuyên cần + hỗ trợ ngày công + thâm niên + hỗ trợ khác
+  //   thực nhận     = tổng thu nhập − (bảo hiểm + tiền phạt)
+  // Số nào cũng lấy NGUYÊN từ phiếu (controller sx đã tính) — trang này không tính lại.
+  var FN_KHOAN = {
+    employee_name: "ten_nhan_vien", luongsanpham: "luong_san_pham", anca: "tien_an",
+    chuyencan: "chuyen_can", hotrongaycong: "ho_tro_ngay_cong", thamnien: "thuong_tham_nien",
+    hotro: "ho_tro", tongthunhap: "tong_tien", baohiem: "bao_hiem", tienphat: "tien_phat",
+    luongthucnhan: "luong_thuc_nhan",
+    chutaikhoan: "chutaikhoan", taikhoan: "taikhoan", nganhang: "nganhang",
   };
   var SIGN_DAY = 10;
   // ── LƯƠNG BAN LÃNH ĐẠO ───────────────────────────────────────────────
@@ -170,7 +186,7 @@ const PB = (function () {
   var CK_ROUND = 1;
   var PERIOD = {
     nhat: { mode: "fields", monthField: "month", yearField: "year" },
-    khoan: { mode: "date", dateField: "ngay" },
+    khoan: { mode: "fields", monthField: "thang", yearField: "nam" },
   };
   // Ô "Ngân hàng hưởng" ghi ĐÚNG chuỗi trong danh sách của mẫu ngân hàng (mẫu
   // 11/2026) — trước đây là chi nhánh "NHTMCP DTPT VN-CN HAI DUONG - 31202005" /
@@ -215,13 +231,16 @@ const PB = (function () {
     ["Hỗ trợ ngày công", "hotrongaycong", "money"], ["Trách nhiệm/Độc hại/Xăng xe", "hotro", "money"],
     ["Bảo hiểm", "baohiem", "money"], ["Tổng thu nhập", "luongthucnhan", "money"], ["Ký nhận", null, "sign"],
   ];
+  // Đúng các khoản và thứ tự của phiếu lương công khoán (thẻ Phiếu lương app sx, mẫu in
+  // app ns): thu nhập → Tổng thu nhập → khấu trừ (BHXH, tiền phạt) → Thực nhận.
   var COLSPEC_KHOAN = [
-    ["STT", null, "stt"], ["Họ tên", "employee_name", "txt"], ["Lương khoán sản phẩm", "luongsanpham", "money"],
-    ["Tiền ăn ca", "anca", "money"], ["TN/Độc hại/Xăng xe", "hotro", "money"], ["Hỗ trợ ngày công", "hotrongaycong", "money"],
-    ["Thưởng chuyên cần", "chuyencan", "money"], ["BHXH", "baohiem", "money"], ["Tổng thu nhập", "luongthucnhan", "money"], ["Ký nhận", null, "sign"],
+    ["STT", null, "stt"], ["Họ tên", "employee_name", "txt"], ["Lương sản phẩm", "luongsanpham", "money"],
+    ["Tiền ăn ca + ăn đêm", "anca", "money"], ["Thưởng chuyên cần", "chuyencan", "money"], ["Hỗ trợ ngày công", "hotrongaycong", "money"],
+    ["Thưởng thâm niên", "thamnien", "money"], ["Hỗ trợ khác", "hotro", "money"], ["Tổng thu nhập", "tongthunhap", "money"],
+    ["BHXH", "baohiem", "money"], ["Tiền phạt", "tienphat", "money"], ["Thực nhận", "luongthucnhan", "money"], ["Ký nhận", null, "sign"],
   ];
   var NHAT_KEYS = ["employee_name", "luongcoban", "congngay", "lamthem", "luongngaycong", "luonglamthem", "anca", "chuyencan", "hotrongaycong", "hotro", "baohiem", "luongthucnhan", "luongck", "chutaikhoan", "taikhoan", "nganhang"];
-  var KHOAN_KEYS = ["employee_name", "luongsanpham", "anca", "hotro", "hotrongaycong", "chuyencan", "baohiem", "luongthucnhan", "luongck", "chutaikhoan", "taikhoan", "nganhang"];
+  var KHOAN_KEYS = ["employee_name", "luongsanpham", "anca", "chuyencan", "hotrongaycong", "thamnien", "hotro", "tongthunhap", "baohiem", "tienphat", "luongthucnhan", "chutaikhoan", "taikhoan", "nganhang"];
 
   var FONT = "Times New Roman";
   var FMT_VND = "#,##0;(#,##0)";
@@ -557,7 +576,7 @@ const PB = (function () {
     // ai bắt nó kêu thử thì gỡ đi cũng không ai biết.
     htmlTonghop: htmlTonghop, htmlBanLanhDao: htmlBanLanhDao,
     COLSPEC_NHAT: COLSPEC_NHAT, COLSPEC_KHOAN: COLSPEC_KHOAN, NHAT_KEYS: NHAT_KEYS, KHOAN_KEYS: KHOAN_KEYS, NEED: NEED,
-    FN: FN, DT_NHAT: DT_NHAT, DT_KHOAN: DT_KHOAN, PERIOD: PERIOD, flt: flt, cint: cint,
+    FN: FN, FN_KHOAN: FN_KHOAN, DT_NHAT: DT_NHAT, DT_KHOAN: DT_KHOAN, PERIOD: PERIOD, flt: flt, cint: cint,
     CK_NOIDUNG: CK_NOIDUNG,
   };
 })();
@@ -580,7 +599,16 @@ function shortErr(e) { var m = (e && e.message) ? e.message : String(e); return 
 function call(method, args) { return api.call(method, args || {}); }
 
 function readPeriod() { var sel = $("lpay-period"); var o = sel && sel.selectedOptions && sel.selectedOptions[0]; if (!o || !o.dataset || !o.dataset.year) return null; var thang = Number(o.dataset.month), nam = Number(o.dataset.year); if (!nam || !thang) return null; return { thang: thang, nam: nam }; }
-function normalize(rows, keys) { return rows.map(function (r) { var o = {}; keys.forEach(function (k) { var fn = PB.FN[k]; o[k] = (fn in r) ? r[fn] : undefined; }); return o; }); }
+function normalize(rows, keys, fnMap) { fnMap = fnMap || PB.FN; return rows.map(function (r) { var o = {}; keys.forEach(function (k) { var fn = fnMap[k]; o[k] = (fn in r) ? r[fn] : undefined; }); return o; }); }
+function normNhat(rows) { return normalize(rows, PB.NHAT_KEYS, PB.FN); }
+function normKhoan(rows) { return normalize(rows, PB.KHOAN_KEYS, PB.FN_KHOAN); }
+// Công khoán: máy chủ đọc SX Phieu Luong sau chốt quyền của portal, kèm tài khoản từ
+// hồ sơ nhân viên (ketoan/api/payroll_khoan.py). `KHOAN_NOTE` = lời máy chủ nhắn khi
+// site chưa có bảng / thiếu cột — phải hiện ra, không được lặng lẽ coi như 0 phiếu.
+var KHOAN_LIST = "ketoan.api.payroll_khoan.danh_sach";
+var KHOAN_SUBMIT = "ketoan.api.payroll_khoan.duyet";
+var KHOAN_NOTE = "";
+function fetchKhoan() { return call(KHOAN_LIST, {}).then(function (r) { r = r || {}; KHOAN_NOTE = r.ghi_chu || ""; return r.rows || []; }); }
 function fetchAll(doctype) { var PAGE = 500, all = []; function more(start) { return call("frappe.client.get_list", { doctype: doctype, fields: ["*"], limit_start: start, limit_page_length: PAGE, order_by: "modified desc" }).then(function (rows) { rows = rows || []; all = all.concat(rows); if (rows.length === PAGE) return more(start + PAGE); return all; }); } return more(0); }
 function keysOf(rows) { return rows.length ? Object.keys(rows[0]) : []; }
 function parseYM(v) { if (v === null || v === undefined || v === "") return null; var m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return null; var yr = +m[1], mo = +m[2]; if (mo < 1 || mo > 12 || yr < 2000 || yr > 2100) return null; return { mo: mo, yr: yr }; }
@@ -599,8 +627,9 @@ function buildPeriodOptions(keep) {
 }
 function loadData(keep) {
   var sel = $("lpay-period"); sel.innerHTML = '<option value="">Đang nạp dữ liệu…</option>';
-  return Promise.all([fetchAll(PB.DT_NHAT), fetchAll(PB.DT_KHOAN)]).then(function (res) {
+  return Promise.all([fetchAll(PB.DT_NHAT), fetchKhoan()]).then(function (res) {
     DATA.nhat = res[0]; DATA.khoan = res[1]; DATA.loaded = true;
+    if (KHOAN_NOTE) log("Công khoán: " + KHOAN_NOTE + " Bảng lương sẽ KHÔNG có công khoán.", "err");
     if (!DATA.nhat.length && !DATA.khoan.length) { sel.innerHTML = '<option value="">(chưa có dữ liệu)</option>'; log("Hai DocType chưa có bản ghi nào.", "info"); return; }
     PF.nhat = resolvePeriod(PB.PERIOD.nhat, DATA.nhat); PF.khoan = resolvePeriod(PB.PERIOD.khoan, DATA.khoan);
     function lbl(dt, pf, arr) { if (!arr.length) return dt + ": 0 bản ghi"; if (!pf.ok) return dt + ": " + arr.length + " bản ghi, THIẾU trường kỳ (" + srcTxt(pf) + ") — bấm “xem field”"; return dt + ": " + arr.length + " bản ghi, kỳ theo " + srcTxt(pf); }
@@ -627,6 +656,9 @@ function scan() {
   renderCards(s); $("lpay-step1").hidden = false; $("lpay-step2").hidden = false; $("lpay-step3").hidden = false;
   var td = s.congnhat.draft + s.congkhoan.draft;
   log("Kỳ tháng " + pad2(P.thang) + "/" + P.nam + ": " + td + " phiếu nháp (công nhật " + s.congnhat.draft + ", công khoán " + s.congkhoan.draft + "); đã duyệt " + (s.congnhat.submitted + s.congkhoan.submitted) + ".", td ? "info" : "ok");
+  // Phiếu khoán chưa có "Số ngày xưởng chạy" thì chuyên cần / hỗ trợ ngày công chưa tính — máy chủ không cho duyệt.
+  var chuaSX = inPeriod(DATA.khoan, PF.khoan, 0).filter(function (r) { return PB.flt(r.ngay_san_xuat) <= 0; }).length;
+  if (chuaSX) log("Công khoán: " + chuaSX + " phiếu nháp chưa nhập Ngày sản xuất — nhập ở app Nhân sự (Lương → Ngày sản xuất) rồi mới duyệt được.", "err");
   return Promise.resolve();
 }
 function refreshSubmitAll(anyDraft) { var sa = $("lpay-submit-all"); sa.innerHTML = SUBMIT_ALL_LABEL; delete sa.dataset.label; sa.disabled = !anyDraft; }
@@ -641,6 +673,12 @@ function renderCards(s) {
   });
   refreshSubmitAll(anyDraft);
 }
+// Công nhật: submit bằng quyền DocType của người bấm. Công khoán: máy chủ submit qua
+// controller của sx (còn nợ đơn giá / chưa nhập Ngày sản xuất thì trả câu lỗi của phiếu đó).
+function submitOne(item) {
+  if (item.dt !== PB.DT_KHOAN) return call("frappe.client.get", { doctype: item.dt, name: item.name }).then(function (doc) { return call("frappe.client.submit", { doc: JSON.stringify(doc) }); });
+  return call(KHOAN_SUBMIT, { names: [item.name] }).then(function (r) { var l = (r && r.loi) || []; if (l.length) throw new Error(l[0].loi || "Không duyệt được."); });
+}
 function submitDrafts(loai, btn) {
   if (!P) { log("Chưa chọn kỳ lương.", "err"); return; } if (!DATA.loaded) { log("Dữ liệu chưa nạp xong.", "info"); return; }
   var tenLoai = loai === "all" ? "tất cả phiếu nháp" : (loai === "congnhat" ? "phiếu công nhật" : "phiếu công khoán");
@@ -651,7 +689,7 @@ function submitDrafts(loai, btn) {
   var total = queue.length; if (!total) { log("Không có phiếu nháp để duyệt.", "info"); return; }
   setProg(btn, "Đang duyệt 0/" + total + "…");
   var submitted = 0, failed = 0, errs = []; var seq = Promise.resolve();
-  queue.forEach(function (item, i) { seq = seq.then(function () { setProg(btn, "Đang duyệt " + (i + 1) + "/" + total + "…"); return call("frappe.client.get", { doctype: item.dt, name: item.name }).then(function (doc) { return call("frappe.client.submit", { doc: JSON.stringify(doc) }); }).then(function () { submitted++; }).catch(function (e) { failed++; errs.push({ name: item.name, error: shortErr(e) }); }); }); });
+  queue.forEach(function (item, i) { seq = seq.then(function () { setProg(btn, "Đang duyệt " + (i + 1) + "/" + total + "…"); return submitOne(item).then(function () { submitted++; }).catch(function (e) { failed++; errs.push({ name: item.name, error: shortErr(e) }); }); }); });
   seq.then(function () { log("Đã duyệt " + submitted + " phiếu" + (failed ? (", lỗi " + failed + ".") : "."), failed ? "err" : "ok"); errs.slice(0, 10).forEach(function (e) { log("• " + e.name + ": " + e.error, "err"); }); }).catch(function (e) { log("Duyệt thất bại: " + shortErr(e), "err"); }).then(function () { return loadData(true); }).then(function () { return scan(); });
 }
 var XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -681,8 +719,8 @@ function exportFile(loai, btn) {
   setBusy(btn, true, "Đang tạo…");
   try {
     var need = PB.NEED[loai];
-    var nhat = need.indexOf("n") >= 0 ? normalize(inPeriod(DATA.nhat, PF.nhat, 1), PB.NHAT_KEYS) : [];
-    var khoan = need.indexOf("k") >= 0 ? normalize(inPeriod(DATA.khoan, PF.khoan, 1), PB.KHOAN_KEYS) : [];
+    var nhat = need.indexOf("n") >= 0 ? normNhat(inPeriod(DATA.nhat, PF.nhat, 1)) : [];
+    var khoan = need.indexOf("k") >= 0 ? normKhoan(inPeriod(DATA.khoan, PF.khoan, 1)) : [];
     var out = PB.buildFile(loai, nhat, khoan, P.thang, P.nam);
     var fn = PREFIX_FILE[loai] + "_T" + pad2(P.thang) + "_" + P.nam + ".xlsx";
     var job = out.dong ? exportBank(out.dong, fn) : downloadWb(out.wb, fn).then(function () { log(LABEL[loai] + ": " + out.rows + " dòng → đang tải file.", "ok"); });
@@ -700,7 +738,7 @@ function printHTML(inner) {
 function exportPDF(group, btn) {
   P = readPeriod(); if (!P) { log("Chưa chọn kỳ lương.", "err"); return; } if (!DATA.loaded) { log("Dữ liệu chưa nạp xong.", "info"); return; }
   setBusy(btn, true, "Đang tạo…");
-  try { var nhat = normalize(inPeriod(DATA.nhat, PF.nhat, 1), PB.NHAT_KEYS); var khoan = normalize(inPeriod(DATA.khoan, PF.khoan, 1), PB.KHOAN_KEYS); var html = PB.buildPrintHTML(group, nhat, khoan, P.thang, P.nam); printHTML(html); log((group === "bangluong" ? "In bảng lương" : "In phát lương") + " (tháng " + pad2(P.thang) + "/" + P.nam + "): đã mở hộp thoại in.", "ok"); }
+  try { var nhat = normNhat(inPeriod(DATA.nhat, PF.nhat, 1)); var khoan = normKhoan(inPeriod(DATA.khoan, PF.khoan, 1)); var html = PB.buildPrintHTML(group, nhat, khoan, P.thang, P.nam); printHTML(html); log((group === "bangluong" ? "In bảng lương" : "In phát lương") + " (tháng " + pad2(P.thang) + "/" + P.nam + "): đã mở hộp thoại in.", "ok"); }
   catch (e) { log("In PDF lỗi: " + shortErr(e), "err"); } finally { setBusy(btn, false); }
 }
 

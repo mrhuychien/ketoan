@@ -77,6 +77,33 @@ chạy 3 chặng vận chuyển *Tạo yêu cầu → Đã lấy hàng → Đã 
 - Kiểm không cần bench: `python3 docs/verified/thu_hoi_check.py` (server) và
   `python3 docs/verified/thu_hoi_ui_check.py` (màn hình trong Chromium, cần playwright).
 
+## Tính lương — công khoán lấy từ phiếu lương của app sx (`SX Phieu Luong`)
+
+Màn **Tính lương tháng** (`#/luong`) gồm hai nguồn: công nhật = `SalaryDay`, **công khoán =
+`SX Phieu Luong`** — phiếu app **sx** tự lập lúc chốt ngày (mỗi người một phiếu mỗi tháng, mọi
+số tính ở máy chủ) và app **ns** xem / in / duyệt trên đúng phiếu đó. `SalaryProduct` của app
+lam-luong cũ không ai ghi nữa (từ 10/2026) nên không còn được đọc.
+
+- **Bảng lương công khoán** (Excel + bản in) mang đúng các khoản của phiếu: *Lương sản phẩm ·
+  Tiền ăn ca + ăn đêm · Thưởng chuyên cần · Hỗ trợ ngày công · Thưởng thâm niên · Hỗ trợ khác ·
+  **Tổng thu nhập** · BHXH · Tiền phạt · **Thực nhận***. Số lấy nguyên từ phiếu, không tính lại.
+  Tờ tổng hợp, tiền mặt công khoán, file chuyển khoản dùng cột **Thực nhận**.
+- **Chuyển khoản hay tiền mặt**: như cũ — phiếu có trừ bảo hiểm thì chuyển khoản đủ thực nhận,
+  không thì tiền mặt. Phiếu khoán không có ô ngân hàng ⇒ số tài khoản / ngân hàng / chủ tài khoản
+  lấy từ **hồ sơ nhân viên** (`bank_ac_no`, `bank_name`, `custom_bankowner`); thiếu thì file
+  chuyển khoản báo tên người thiếu như trước.
+- **Duyệt** công khoán từ màn này đi qua controller của sx: phiếu còn **nợ đơn giá** không duyệt
+  được (câu lỗi của sx hiện ở nhật ký); phiếu **chưa nhập Ngày sản xuất** bị chặn như app ns —
+  nhập ở app Nhân sự (*Lương → Ngày sản xuất*) trước.
+- Quyền: Kế toán tiền lương + Kế toán trưởng (`guard_payroll`). `SX Phieu Luong` chỉ mở quyền
+  DocType cho `SX Quan Ly`, nên ketoan đọc / duyệt qua `ketoan/api/payroll_khoan.py` sau chốt
+  quyền của portal; chỉ đọc mềm (site chưa cài sx thì nhật ký báo, không lỗi) và không sửa số
+  nào trên phiếu.
+- Cập nhật bản này: `bench build --app ketoan` → `bench restart` (không có field mới, không cần
+  migrate).
+- Kiểm không cần bench: `python3 docs/verified/payroll_khoan_check.py` (máy chủ + `payroll.js`
+  thật trong node, có thử phá), cùng `payroll_print_check.py` và `payroll_bank_check.py`.
+
 ## Cài đặt
 
 ```bash

@@ -77,12 +77,14 @@ NHAT = [
      "luongthucnhan": 5575000, "luongck": 0},
 ]
 KHOAN = [
-    {"employee_name": "Lê Văn C", "luongsanpham": 8000000, "anca": 600000, "hotro": 200000,
-     "hotrongaycong": 0, "chuyencan": 300000, "baohiem": 600000,
-     "luongthucnhan": 8500000, "luongck": 0},
-    {"employee_name": "Phạm Thị D", "luongsanpham": 7000000, "anca": 600000, "hotro": 0,
-     "hotrongaycong": 0, "chuyencan": 0, "baohiem": 0,
-     "luongthucnhan": 7600000, "luongck": 0},
+    # Công khoán = SX Phieu Luong (app sx): thực nhận = tổng thu nhập − (bảo hiểm + tiền phạt).
+    # Chi tiết từng cột của bảng này do payroll_khoan_check.py canh.
+    {"employee_name": "Lê Văn C", "luongsanpham": 8000000, "anca": 600000, "chuyencan": 300000,
+     "hotrongaycong": 0, "thamnien": 0, "hotro": 200000, "tongthunhap": 9100000,
+     "baohiem": 600000, "tienphat": 0, "luongthucnhan": 8500000},
+    {"employee_name": "Phạm Thị D", "luongsanpham": 7000000, "anca": 600000, "chuyencan": 0,
+     "hotrongaycong": 0, "thamnien": 0, "hotro": 0, "tongthunhap": 7600000,
+     "baohiem": 0, "tienphat": 0, "luongthucnhan": 7600000},
 ]
 
 

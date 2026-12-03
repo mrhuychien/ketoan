@@ -200,19 +200,21 @@ export const WORKSPACES = [
     home: "/luong",
     desc: "Tính lương, duyệt phiếu lương, xuất bảng lương",
     guide: [
-      "Trong kỳ: nhập phiếu công nhật (SalaryDay) và công khoán (SalaryProduct) dạng nháp.",
+      "Trong kỳ: phiếu công nhật (SalaryDay) nhập dạng nháp; phiếu công khoán (SX Phieu Luong) do app Sản xuất tự lập mỗi lần chốt ngày — kế toán không nhập tay.",
+      "Trước khi duyệt công khoán: nhập Ngày sản xuất cho phiếu ở app Nhân sự (Lương → Ngày sản xuất) — chuyên cần / hỗ trợ ngày công tính theo ô đó; phiếu còn nợ đơn giá thì chưa duyệt được.",
       "Cuối kỳ: mở 'Tính lương tháng' → chọn kỳ → Quét phiếu → duyệt (submit) phiếu nháp.",
       "Xuất 7 file Excel (tổng hợp, chuyển khoản NH, tiền mặt, bù trừ, bảng tổng hợp) và in bảng lương / phát lương PDF.",
     ],
     sections: [
       { title: "Thực hiện", icon: "fa-bolt", items: [
         { label: "Phiếu công nhật (SalaryDay)", icon: "fa-calendar-day", type: "desk", href: "/desk/salaryday/new" },
-        { label: "Phiếu công khoán (SalaryProduct)", icon: "fa-boxes-stacked", type: "desk", href: "/desk/salaryproduct/new" },
+        { label: "Phiếu công khoán (SX Phieu Luong — cần quyền SX Quan Ly)", icon: "fa-boxes-stacked", type: "desk", href: "/desk/sx-phieu-luong?docstatus=0" },
+        { label: "Bảng lương tháng — nhập Ngày sản xuất, in phiếu lương (app Nhân sự)", icon: "fa-users", type: "desk", href: "/ns#/luong" },
         { label: "Payroll Entry", icon: "fa-file-invoice-dollar", type: "desk", href: "/desk/payroll-entry" },
       ]},
       { title: "Báo cáo", icon: "fa-chart-line", items: [
         { label: "Phiếu công nhật", icon: "fa-table", type: "desk", href: "/desk/salaryday" },
-        { label: "Phiếu công khoán", icon: "fa-table", type: "desk", href: "/desk/salaryproduct" },
+        { label: "Phiếu công khoán", icon: "fa-table", type: "desk", href: "/desk/sx-phieu-luong" },
       ]},
       { title: "Công cụ", icon: "fa-screwdriver-wrench", items: [
         { label: "Tính lương tháng (quét · duyệt · xuất Excel · in PDF)", icon: "fa-calculator", type: "route", route: "/luong" },

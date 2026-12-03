@@ -169,7 +169,7 @@ def get_tasks(company: str | None = None) -> dict:
     # ── Kế toán tiền lương ──────────────────────────────────────────────────
     if caps.get("payroll"):
         items = []
-        for dt, label in (("SalaryDay", "Phiếu công nhật nháp cần duyệt"), ("SalaryProduct", "Phiếu công khoán nháp cần duyệt")):
+        for dt, label in (("SalaryDay", "Phiếu công nhật nháp cần duyệt"), ("SX Phieu Luong", "Phiếu công khoán nháp cần duyệt")):
             if frappe.db.exists("DocType", dt):
                 n = _count(f"SELECT COUNT(*) FROM `tab{dt}` WHERE docstatus = 0", {})
                 items.append({"label": label, "count": n, "route": "/luong", "severity": "warning"})
